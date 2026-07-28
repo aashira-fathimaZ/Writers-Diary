@@ -1,0 +1,8 @@
+{
+  "name": "writers-diary-client",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo 'Client container ready. Full Next.js app will be setup in Phase 5.' && tail -f /dev/null"
+  }
+}
