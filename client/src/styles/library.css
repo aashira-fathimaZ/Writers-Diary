@@ -1,0 +1,526 @@
+/* ======================================
+   LIBRARY LAYOUT
+====================================== */
+
+.library-page {
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--text);
+}
+
+.library-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 20px 42px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.library-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.library-brand svg {
+  color: var(--accent);
+}
+
+.library-brand h1 {
+  font-size: 29px;
+  letter-spacing: -0.5px;
+}
+
+.library-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.logout-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.logout-button:hover {
+  color: var(--accent);
+}
+
+.library-content {
+  max-width: 1150px;
+  margin: 0 auto;
+  padding: 55px 55px 130px;
+}
+
+
+/* ======================================
+   HEADING
+====================================== */
+
+.library-heading {
+  text-align: center;
+}
+
+.library-heading h2 {
+  font-size: clamp(42px, 5vw, 60px);
+  line-height: 1.2;
+  letter-spacing: -1.5px;
+}
+
+.library-heading p {
+  margin-top: 14px;
+  color: var(--muted);
+  font-family: Georgia, serif;
+  font-size: 17px;
+  font-style: italic;
+}
+
+.botanical-divider {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  color: var(--accent);
+}
+
+.botanical-divider span {
+  width: 48px;
+  height: 1px;
+  background: var(--accent);
+  opacity: 0.6;
+}
+
+
+/* ======================================
+   SEARCH AND ACTIONS
+====================================== */
+
+.library-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-top: 48px;
+}
+
+.library-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 340px;
+  max-width: 100%;
+  padding: 12px 16px;
+
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: 9px;
+
+  color: var(--muted);
+}
+
+.library-search:focus-within {
+  border-color: var(--accent);
+}
+
+.library-search input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 15px;
+}
+
+.story-count {
+  margin-top: 25px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+
+/* ======================================
+   BOOKSHELF
+====================================== */
+
+.bookshelf-grid {
+  display: grid;
+
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  row-gap: 100px;
+  column-gap: 0;
+
+  margin-top: 30px;
+}
+
+.shelf-slot {
+  position: relative;
+
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+
+  min-width: 0;
+  padding: 0 24px 8px;
+}
+
+
+/* Wooden shelf */
+
+.shelf-slot::after {
+  content: "";
+
+  position: absolute;
+
+  left: 0;
+  right: 0;
+  bottom: -17px;
+
+  height: 18px;
+
+  background:
+    repeating-linear-gradient(
+      2deg,
+      transparent 0px,
+      rgba(76, 38, 12, 0.13) 2px,
+      transparent 4px
+    ),
+    linear-gradient(
+      to bottom,
+      #d7ad7a 0%,
+      #bd8751 22%,
+      #a26c40 35%,
+      #80502c 85%,
+      #623b20 100%
+    );
+
+  border-top: 2px solid #e2bc8a;
+  border-bottom: 2px solid #5e3a22;
+
+  box-shadow:
+    0 12px 13px rgba(60, 37, 17, 0.18),
+    0 3px 5px rgba(60, 37, 17, 0.2);
+}
+
+
+/* ======================================
+   PROJECT CARDS
+====================================== */
+
+.project-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  width: 100%;
+  max-width: 200px;
+
+  position: relative;
+}
+
+.book-open-button {
+  display: block;
+  width: 100%;
+
+  text-decoration: none;
+
+  border-radius: 6px;
+}
+
+.book-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.book-actions button {
+  display: grid;
+  place-items: center;
+
+  width: 34px;
+  height: 34px;
+
+  border-radius: 50%;
+  color: var(--muted);
+
+  transition: background 0.2s;
+}
+
+.book-actions button:hover {
+  background: var(--highlight);
+  color: var(--accent);
+}
+
+.book-actions button:last-child:hover {
+  color: var(--danger);
+}
+
+
+/* ======================================
+   EMPTY AND ERROR STATES
+====================================== */
+
+.empty-library {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+
+  margin-top: 100px;
+  text-align: center;
+}
+
+.empty-library svg {
+  color: var(--accent);
+}
+
+.empty-library h3 {
+  font-size: 35px;
+}
+
+.empty-library p {
+  color: var(--muted);
+}
+
+.library-message {
+  margin-top: 80px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.library-message button {
+  margin-top: 16px;
+}
+
+.library-error {
+  margin-top: 16px;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+
+/* ======================================
+   CREATE AND EDIT MODAL
+====================================== */
+
+.project-modal {
+  width: min(560px, 92vw);
+
+  max-height: 90dvh;
+
+  margin: auto;
+  padding: 30px;
+
+  overflow-y: auto;
+
+  color: var(--text);
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: 18px;
+
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.2);
+}
+
+.project-modal::backdrop {
+  background: rgba(25, 20, 15, 0.4);
+  backdrop-filter: blur(4px);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  margin-bottom: 25px;
+}
+
+.modal-header h2 {
+  font-size: 30px;
+}
+
+.project-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.project-form label,
+.project-form legend {
+  font-family: Georgia, serif;
+  font-size: 17px;
+}
+
+.project-form input,
+.project-form textarea {
+  display: block;
+
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 14px;
+
+  background: var(--background);
+  color: var(--text);
+
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  font-family: Arial, sans-serif;
+  font-size: 15px;
+}
+
+.project-form textarea {
+  resize: vertical;
+}
+
+.project-form input:focus,
+.project-form textarea:focus {
+  border-color: var(--accent);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 24px;
+
+  padding-top: 20px;
+
+  border-top: 1px solid var(--border);
+}
+
+
+/* ======================================
+   COVER SELECTION
+====================================== */
+
+.cover-picker {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.cover-option {
+  position: relative;
+
+  width: 100%;
+
+  border-radius: 5px;
+
+  transition: transform 0.2s ease;
+}
+
+.cover-option:hover {
+  transform: translateY(-3px);
+}
+
+.cover-option.selected {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.cover-check {
+  position: absolute;
+
+  top: 4px;
+  right: 4px;
+
+  display: grid;
+  place-items: center;
+
+  width: 21px;
+  height: 21px;
+
+  background: var(--accent);
+  color: var(--on-accent);
+
+  border-radius: 50%;
+}
+
+
+/* ======================================
+   RESPONSIVE DESIGN
+====================================== */
+
+@media (max-width: 1000px) {
+  .bookshelf-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .library-content {
+    padding: 45px 25px 100px;
+  }
+
+  .library-header {
+    padding: 18px 24px;
+  }
+
+  .library-brand h1 {
+    font-size: 24px;
+  }
+
+  .library-header-actions {
+    gap: 12px;
+  }
+
+  .library-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .library-search {
+    flex: 1;
+    min-width: 180px;
+  }
+
+  .bookshelf-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 70px;
+  }
+
+  .shelf-slot {
+    padding: 0 16px 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .library-content {
+    padding: 35px 18px 90px;
+  }
+
+  .library-header {
+    flex-direction: column;
+  }
+
+  .library-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .library-search {
+    width: 100%;
+  }
+
+  .cover-picker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .project-modal {
+    padding: 22px;
+  }
+}
