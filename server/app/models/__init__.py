@@ -4,6 +4,7 @@ from app.models.project import Project
 from app.models.manuscript import Manuscript
 from app.models.document import Document
 from app.models.revision import Revision
+from app.models.auth_session import AuthSession
 
 __all__ = [
     "Base",
@@ -12,4 +13,5 @@ __all__ = [
     "Manuscript",
     "Document",
     "Revision",
+    "AuthSession",
 ]
