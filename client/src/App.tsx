@@ -1,128 +1,94 @@
-import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Feather, RefreshCw } from "lucide-react";
+import {
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
 
-import api from "./services/api";
+import { useAuth } from "./hooks/useAuth";
 
-interface HealthResponse {
-  status: string;
-  version: string;
-  database: string;
-}
+import AuthPage from "./pages/AuthPage";
+import LibraryPage from "./pages/LibraryPage";
+import Health from "./Health";
+
 
 function App() {
-  const {
-    data,
-    isLoading,
-    isError,
-    isFetching,
-    refetch,
-  } = useQuery({
-    queryKey: ["health"],
+  const { user, loading, error, retry } = useAuth();
 
-    queryFn: async () => {
-      const response = await api.get<HealthResponse>("/health");
-      return response.data;
-    },
-  });
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <h1 className="text-3xl">
+          Opening Writer's Diary...
+        </h1>
+      </div>
+    );
+  }
 
-  const connected =
-    data?.status === "ok" && data?.database === "connected";
+  if (error) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4">
+
+        <p>Unable to connect to the server.</p>
+
+        <button
+          className="primary-button"
+          onClick={() => retry()}
+        >
+          Try again
+        </button>
+
+      </div>
+    );
+  }
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center px-6">
-      <div className="max-w-lg w-full text-center">
-        <Feather
-          size={44}
-          strokeWidth={1.3}
-          className="mx-auto mb-8 text-[#405c4b]"
-        />
+    <Routes>
 
-        <p className="text-xs uppercase tracking-[0.35em] text-stone-500">
-          Your private creative workspace
-        </p>
+      <Route
+        path="/"
+        element={
+          <Navigate to={user ? "/library" : "/login"} replace />
+        }
+      />
 
-        <h1 className="mt-5 font-serif text-5xl md:text-7xl">
-          Writer's Diary
-        </h1>
+      <Route
+        path="/login"
+        element={
+          user
+            ? <Navigate to="/library" replace />
+            : <AuthPage key="login" mode="login" />
+        }
+      />
 
-        <p className="mt-5 font-serif text-xl italic text-stone-500">
-          Every universe begins with a single line.
-        </p>
+      <Route
+        path="/signup"
+        element={
+          user
+            ? <Navigate to="/library" replace />
+            : <AuthPage key="signup" mode="signup" />
+        }
+      />
 
-        <div className="mt-12 rounded-2xl border border-stone-200 bg-white p-6 text-left">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <BookOpen size={20} />
+      <Route
+        path="/library"
+        element={
+          user
+            ? <LibraryPage />
+            : <Navigate to="/login" replace />
+        }
+      />
 
-              <h2 className="font-medium">
-                Workspace status
-              </h2>
-            </div>
+      <Route
+        path="/health"
+        element={<Health />}
+      />
 
-            <button
-              onClick={() => refetch()}
-              disabled={isFetching}
-              aria-label="Refresh connection"
-              className="rounded-lg p-2 hover:bg-stone-100"
-            >
-              <RefreshCw
-                size={17}
-                className={isFetching ? "animate-spin" : ""}
-              />
-            </button>
-          </div>
+      <Route
+        path="*"
+        element={<Navigate to="/" replace />}
+      />
 
-          <div className="mt-6 space-y-4 text-sm">
-            <div className="flex justify-between">
-              <span>React frontend</span>
-              <span className="text-green-700">Running</span>
-            </div>
-
-            <div className="flex justify-between">
-              <span>FastAPI backend</span>
-
-              <span>
-                {isLoading
-                  ? "Checking..."
-                  : isError
-                  ? "Unavailable"
-                  : data?.status === "ok"
-                  ? "Connected"
-                  : "Unexpected response"}
-              </span>
-            </div>
-
-            <div className="flex justify-between">
-              <span>PostgreSQL</span>
-
-              <span>
-                {isLoading
-                  ? "Checking..."
-                  : data?.database ?? "Unavailable"}
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-6 border-t border-stone-100 pt-4">
-            <p
-              className={
-                connected && !isError
-                  ? "text-sm text-green-700"
-                  : "text-sm text-stone-500"
-              }
-            >
-              {connected && !isError
-                ? "Your workspace is ready."
-                : "Waiting for backend connection."}
-            </p>
-          </div>
-        </div>
-
-        <p className="mt-8 text-xs text-stone-400">
-          Writer's Diary · Development build
-        </p>
-      </div>
-    </main>
+    </Routes>
   );
 }
 

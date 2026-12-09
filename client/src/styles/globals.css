@@ -1,13 +1,89 @@
 @import "tailwindcss";
 
+/* Meadow — default theme */
+
 :root {
-  --background: #f8f6f1;
-  --surface: #ffffff;
-  --text: #292b26;
-  --muted: #74786f;
-  --accent: #405c4b;
-  --border: #e4e1d9;
+  --background: #faf7ef;
+  --surface: #fffdf8;
+  --text: #35291f;
+  --muted: #71675b;
+  --accent: #586c46;
+  --accent-hover: #435437;
+  --border: #d7cebf;
+  --highlight: #e5ead8;
+  --on-accent: #ffffff;
+  --danger: #a33838;
 }
+
+/* Moonlight */
+
+[data-theme="moonlight"] {
+  --background: #20222d;
+  --surface: #2c2e3b;
+  --text: #f4eee1;
+  --muted: #b9b5c5;
+  --accent: #b8a4db;
+  --accent-hover: #cbb9e8;
+  --border: #505363;
+  --highlight: #393647;
+  --on-accent: #211e2b;
+  --danger: #ffabab;
+  color-scheme: dark;
+}
+
+/* Rose Cottage */
+
+[data-theme="rose"] {
+  --background: #fcf0f1;
+  --surface: #fff8f8;
+  --text: #482832;
+  --muted: #80616b;
+  --accent: #934c62;
+  --accent-hover: #77394d;
+  --border: #e2c5cc;
+  --highlight: #f4dce3;
+}
+
+/* Lavender Fields */
+
+[data-theme="lavender"] {
+  --background: #f4effa;
+  --surface: #fcf9ff;
+  --text: #392e47;
+  --muted: #756581;
+  --accent: #75558f;
+  --accent-hover: #5e4275;
+  --border: #d6c8e2;
+  --highlight: #e8def3;
+}
+
+/* Old Library */
+
+[data-theme="sepia"] {
+  --background: #efe2c9;
+  --surface: #f8eed9;
+  --text: #422e1d;
+  --muted: #795e42;
+  --accent: #795235;
+  --accent-hover: #5f3c24;
+  --border: #cfb795;
+  --highlight: #e3d0ac;
+}
+
+/* Seaside */
+
+[data-theme="seaside"] {
+  --background: #edf6f4;
+  --surface: #fbfffd;
+  --text: #233e43;
+  --muted: #526f73;
+  --accent: #286671;
+  --accent-hover: #1b5059;
+  --border: #bdd7d4;
+  --highlight: #d5eae6;
+}
+
+/* Global styles */
 
 body {
   margin: 0;
@@ -18,14 +94,64 @@ body {
   font-family: Arial, sans-serif;
 }
 
+h1,
+h2,
+h3 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+}
+
 button {
   cursor: pointer;
 }
 
 button:disabled {
   cursor: not-allowed;
+  opacity: 0.65;
+}
+
+a {
+  color: var(--accent);
+}
+
+input,
+textarea,
+select {
+  color: var(--text);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 ::selection {
-  background: #d5e1d3;
+  background: var(--highlight);
+  color: var(--text);
+}
+
+/* Reusable button */
+
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 24px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: none;
+  border-radius: 8px;
+  font-family: Georgia, serif;
+  font-size: 18px;
+  transition: background 0.2s ease;
+}
+
+.primary-button:hover {
+  background: var(--accent-hover);
 }
