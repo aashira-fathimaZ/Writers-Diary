@@ -9,6 +9,7 @@ import { useAuth } from "./hooks/useAuth";
 import AuthPage from "./pages/AuthPage";
 import LibraryPage from "./pages/LibraryPage";
 import WorkspacePage from "./pages/WorkspacePage";
+import ManuscriptPage from "./pages/ManuscriptPage";
 import Health from "./Health";
 
 function App() {
@@ -83,6 +84,15 @@ function App() {
         element={
           user
             ? <WorkspacePage key={user.id} />
+            : <Navigate to="/login" replace />
+        }
+      />
+
+      <Route
+        path="/projects/:projectId/manuscript"
+        element={
+          user
+            ? <ManuscriptPage key={user.id} />
             : <Navigate to="/login" replace />
         }
       />
