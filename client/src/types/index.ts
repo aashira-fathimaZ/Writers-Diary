@@ -15,6 +15,14 @@ export interface Project {
   title: string;
   description: string | null;
   genre: string | null;
+  cover_id: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface ProjectInput {
+  title: string;
+  description: string | null;
+  genre: string | null;
+  cover_id: number;
 }

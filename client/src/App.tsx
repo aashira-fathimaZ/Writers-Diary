@@ -8,8 +8,8 @@ import { useAuth } from "./hooks/useAuth";
 
 import AuthPage from "./pages/AuthPage";
 import LibraryPage from "./pages/LibraryPage";
+import WorkspacePage from "./pages/WorkspacePage";
 import Health from "./Health";
-
 
 function App() {
   const { user, loading, error, retry } = useAuth();
@@ -73,7 +73,16 @@ function App() {
         path="/library"
         element={
           user
-            ? <LibraryPage />
+            ? <LibraryPage key={user.id} />
+            : <Navigate to="/login" replace />
+        }
+      />
+
+      <Route
+        path="/projects/:projectId"
+        element={
+          user
+            ? <WorkspacePage key={user.id} />
             : <Navigate to="/login" replace />
         }
       />
