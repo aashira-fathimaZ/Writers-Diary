@@ -32,6 +32,7 @@ services:
     environment:
       - DATABASE_URL=postgresql+asyncpg://postgres:postgrespassword@db:5432/writers_diary
       - LOG_LEVEL=INFO
+      - COOKIE_SECURE=false
     depends_on:
       db:
         condition: service_healthy
