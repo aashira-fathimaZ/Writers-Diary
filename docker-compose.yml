@@ -42,17 +42,25 @@ services:
     build:
       context: ./client
       dockerfile: Dockerfile
+
     container_name: writers_diary_client
+
     restart: always
+
     volumes:
       - ./client:/app
       - /app/node_modules
+
     ports:
       - "127.0.0.1:3000:3000"
+
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      API_PROXY_TARGET: http://server:8000
+
     depends_on:
       - server
+
+    command: sh -c "pnpm install --frozen-lockfile && pnpm dev"
 
 volumes:
   postgres_data:

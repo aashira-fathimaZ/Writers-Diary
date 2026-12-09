@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f8f6f1;
+  --surface: #ffffff;
+  --text: #292b26;
+  --muted: #74786f;
+  --accent: #405c4b;
+  --border: #e4e1d9;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  background: #d5e1d3;
+}

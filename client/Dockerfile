@@ -1,17 +1,13 @@
-FROM node:22-alpine
+FROM node:24-alpine
 
-# Enable pnpm via corepack
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN corepack enable
 
 WORKDIR /app
 
-# Copy package management files
-COPY package.json pnpm-lock.yaml* ./
+COPY package.json pnpm-lock.yaml ./
 
-# Install dependencies if lockfile exists
-RUN pnpm install
+RUN pnpm install --frozen-lockfile
 
-# Copy source code
 COPY . .
 
 EXPOSE 3000
