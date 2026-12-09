@@ -7,6 +7,7 @@ from app.api.dependencies import (
 )
 
 from app.core.config import settings
+from app.core.throttle import throttle
 from app.models import User
 
 from app.schemas.auth import (
@@ -40,7 +41,10 @@ def clear_session_cookie(response: Response):
     "/register",
     response_model=UserResponse,
     status_code=201,
-    dependencies=[Depends(require_trusted_origin)]
+    dependencies=[
+        Depends(require_trusted_origin),
+        Depends(throttle)
+    ]
 )
 async def register(
     data: RegisterRequest,
@@ -56,7 +60,10 @@ async def register(
 @router.post(
     "/login",
     response_model=UserResponse,
-    dependencies=[Depends(require_trusted_origin)]
+    dependencies=[
+        Depends(require_trusted_origin),
+        Depends(throttle)
+    ]
 )
 async def login(
     data: LoginRequest,
