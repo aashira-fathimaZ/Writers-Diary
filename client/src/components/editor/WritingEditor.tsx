@@ -59,6 +59,24 @@ function WritingEditor({
   const changeRef = useRef(0);
   const savingRef = useRef(false);
 
+  const [editNumber, setEditNumber] = useState(0);
+
+  const [characterCount, setCharacterCount] = useState(0);
+
+  const mountedRef = useRef(false);
+
+  const lastSavedChangeRef = useRef(0);
+
+  const AUTOSAVE_DELAY = 1500;
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
 
   const editor = useEditor({
     extensions: [
@@ -83,15 +101,28 @@ function WritingEditor({
       },
     },
 
-    onUpdate: ({ editor }) => {
+    onCreate: ({ editor }) => {
+      const text = editor.getText();
 
-      const text = editor.getText().trim();
+      setCharacterCount(text.length);
 
       setWordCount(
-        text ? text.split(/\s+/).length : 0
+        text.trim() ? text.trim().split(/\s+/).length : 0
+      );
+    },
+
+    onUpdate: ({ editor }) => {
+      const text = editor.getText();
+
+      setCharacterCount(text.length);
+
+      setWordCount(
+        text.trim() ? text.trim().split(/\s+/).length : 0
       );
 
       changeRef.current += 1;
+
+      setEditNumber(changeRef.current);
 
       setDirty(true);
       onDirtyChange(true);
@@ -100,8 +131,13 @@ function WritingEditor({
 
 
   async function handleSave() {
-
-    if (!editor || savingRef.current || !dirty) {
+    if (
+      !editor ||
+      editor.isDestroyed ||
+      !mountedRef.current ||
+      savingRef.current ||
+      changeRef.current === lastSavedChangeRef.current
+    ) {
       return;
     }
 
@@ -111,45 +147,80 @@ function WritingEditor({
     setError("");
 
     const savedChange = changeRef.current;
+    const content = editor.getJSON();
+    const expectedVersion = versionRef.current;
 
     try {
-
       const result = await saveDocumentContent(
         document.id,
-        editor.getJSON(),
-        versionRef.current
+        content,
+        expectedVersion
       );
 
       versionRef.current = result.version;
+      lastSavedChangeRef.current = savedChange;
 
+      // Update the cache for the document that was saved.
       onSaved(result);
 
+      if (!mountedRef.current) return;
+
+      // The writer may have continued typing during the request.
       if (changeRef.current === savedChange) {
         setDirty(false);
         onDirtyChange(false);
       }
-
     } catch (err) {
+      if (!mountedRef.current) return;
 
       if (
         axios.isAxiosError(err) &&
         err.response?.status === 409
       ) {
         setError(
-          "A newer version exists. Copy your unsaved writing before reloading."
+          "Another session saved a newer version. Copy your unsaved writing before reloading."
+        );
+      } else if (
+        axios.isAxiosError(err) &&
+        err.response?.status === 401
+      ) {
+        setError(
+          "Your session has expired. Copy your writing before signing in again."
         );
       } else {
         setError(
-          "Save failed. Your current text is still in the editor."
+          "Your changes could not be saved. Check your connection and press Save to retry."
         );
       }
-
     } finally {
-
       savingRef.current = false;
-      setSaving(false);
+
+      if (mountedRef.current) {
+        setSaving(false);
+      }
     }
   }
+
+
+  const saveFunctionRef = useRef(handleSave);
+
+  useEffect(() => {
+    saveFunctionRef.current = handleSave;
+  });
+
+  useEffect(() => {
+    if (!editor || !dirty || saving || error) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      void saveFunctionRef.current();
+    }, AUTOSAVE_DELAY);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [editor, dirty, saving, error, editNumber]);
 
 
   useEffect(() => {
@@ -228,12 +299,17 @@ function WritingEditor({
             <Redo2 size={18} />
           </button>
 
-          <span className="save-status">
+          <span
+            aria-live="polite"
+            className="editor-save-status"
+          >
             {saving
               ? "Saving..."
-              : dirty
-              ? "Unsaved changes"
-              : "Saved"}
+              : error
+                ? "Save failed"
+                : dirty
+                  ? "Unsaved changes"
+                  : "Saved"}
           </span>
 
           <button
@@ -276,10 +352,10 @@ function WritingEditor({
 
         <footer className="editor-footer">
 
-          <span>{wordCount} words</span>
+          <span>{wordCount.toLocaleString()} words</span>
 
           <span>
-            {editor.getText().length} characters
+            {characterCount.toLocaleString()} characters
           </span>
 
           <span>
