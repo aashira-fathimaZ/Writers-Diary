@@ -31,6 +31,7 @@ import { saveDocumentContent } from "../../services/documents";
 import {
   saveRecovery,
   removeRecovery,
+  removeReviewedRecovery,
   findRecoveries,
 } from "../../services/recovery";
 
@@ -69,6 +70,7 @@ function WritingEditor({
   const versionRef = useRef(document.version);
   const changeRef = useRef(0);
   const savingRef = useRef(false);
+  const reviewedSourceRef = useRef<RecoveryDraft | null>(null);
 
   const [editNumber, setEditNumber] = useState(0);
 
@@ -278,7 +280,15 @@ function WritingEditor({
 
       // The writer may have continued typing during the request.
       if (changeRef.current === savedChange) {
-        queueRecovery(() => removeRecovery(recoveryId));
+        const reviewed = reviewedSourceRef.current;
+        reviewedSourceRef.current = null;
+
+        queueRecovery(async () => {
+          if (reviewed) {
+            await removeReviewedRecovery(reviewed);
+          }
+          await removeRecovery(recoveryId);
+        });
 
         if (mountedRef.current) {
           setDirty(false);
@@ -435,6 +445,8 @@ function WritingEditor({
         emitUpdate: true,
         errorOnInvalidContent: true,
       });
+
+      reviewedSourceRef.current = draft;
 
       setRecoveries([]);
 

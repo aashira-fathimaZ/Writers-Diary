@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Link, useParams } from "react-router-dom";
+import { Link, useBlocker, useParams } from "react-router-dom";
 
 import {
   useQuery,
@@ -47,6 +47,8 @@ function ManuscriptPage() {
   const [selectedDocument, setSelectedDocument] = useState("");
 
   const [dirty, setDirty] = useState(false);
+  const blocker = useBlocker(dirty);
+
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -114,7 +116,7 @@ function ManuscriptPage() {
     if (!dirty) return true;
 
     return window.confirm(
-      "You have unsaved changes. Discard them and continue?"
+      "This chapter has unsaved changes. Leave it?"
     );
   }
 
@@ -250,16 +252,42 @@ function ManuscriptPage() {
   return (
     <main className="manuscript-page">
 
+      {blocker.state === "blocked" && (
+        <section
+          role="alert"
+          aria-label="Confirm navigation"
+          className="fixed inset-x-4 top-4 z-50 mx-auto max-w-lg rounded-xl border bg-white p-4 text-stone-900 shadow-lg"
+        >
+          <p>
+            {dirty
+              ? "This chapter has changes that haven’t reached the server. Leave it?"
+              : "Your chapter has finished saving. Continue to the previous destination?"}
+          </p>
+
+          <div className="mt-3 flex gap-4">
+            <button
+              type="button"
+              className="primary-button"
+              autoFocus
+              onClick={() => blocker.reset()}
+            >
+              Stay here
+            </button>
+
+            <button
+              type="button"
+              className="underline"
+              onClick={() => blocker.proceed()}
+            >
+              Leave chapter
+            </button>
+          </div>
+        </section>
+      )}
+
       <header className="manuscript-header">
 
-        <Link
-          to={`/projects/${projectId}`}
-          onClick={(event) => {
-            if (!canLeaveDocument()) {
-              event.preventDefault();
-            }
-          }}
-        >
+        <Link to={`/projects/${projectId}`}>
           <ArrowLeft size={18} />
           Workspace
         </Link>

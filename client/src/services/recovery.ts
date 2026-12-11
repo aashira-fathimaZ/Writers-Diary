@@ -36,6 +36,35 @@ export async function removeRecovery(
   await del(id, store);
 }
 
+export async function removeReviewedRecovery(
+  reviewed: RecoveryDraft
+): Promise<void> {
+  await store("readwrite", (objectStore) => {
+    const transaction = objectStore.transaction;
+
+    return new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error("Recovery cleanup failed."));
+
+      const request = objectStore.get(reviewed.id);
+
+      request.onsuccess = () => {
+        const current = request.result as RecoveryDraft | undefined;
+
+        if (
+          current &&
+          current.updatedAt === reviewed.updatedAt &&
+          current.baseVersion === reviewed.baseVersion &&
+          JSON.stringify(current.content) === JSON.stringify(reviewed.content)
+        ) {
+          objectStore.delete(reviewed.id);
+        }
+      };
+    });
+  });
+}
+
 export async function getRecovery(
   id: string
 ): Promise<RecoveryDraft | undefined> {
