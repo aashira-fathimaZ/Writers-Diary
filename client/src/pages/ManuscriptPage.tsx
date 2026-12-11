@@ -58,10 +58,12 @@ function ManuscriptPage() {
   const [selectedDocument, setSelectedDocument] = useState("");
 
   const [dirty, setDirty] = useState(false);
-  const blocker = useBlocker(dirty);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const blocker = useBlocker(dirty || historyBusy);
 
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [outlineBusy, setBusy] = useState(false);
+  const busy = outlineBusy || historyBusy;
 
 
   const draftsKey = [
@@ -123,6 +125,7 @@ function ManuscriptPage() {
 
 
   function canLeaveDocument() {
+    if (historyBusy) return false;
 
     if (!dirty) return true;
 
@@ -307,9 +310,11 @@ function ManuscriptPage() {
           className="fixed inset-x-4 top-4 z-50 mx-auto max-w-lg rounded-xl border bg-white p-4 text-stone-900 shadow-lg"
         >
           <p>
-            {dirty
-              ? "This chapter has changes that haven’t reached the server. Leave it?"
-              : "Your chapter has finished saving. Continue to the previous destination?"}
+            {historyBusy
+              ? "Please wait while the revision request finishes."
+              : dirty
+                ? "This chapter has changes that haven’t reached the server. Leave it?"
+                : "Your chapter has finished saving. Continue to the previous destination?"}
           </p>
 
           <div className="mt-3 flex gap-4">
@@ -325,6 +330,7 @@ function ManuscriptPage() {
             <button
               type="button"
               className="underline"
+              disabled={historyBusy}
               onClick={() => blocker.proceed()}
             >
               Leave chapter
@@ -537,6 +543,8 @@ function ManuscriptPage() {
             document={documentQuery.data}
             onSaved={handleSaved}
             onDirtyChange={setDirty}
+            outlineBusy={outlineBusy}
+            onHistoryBusyChange={setHistoryBusy}
           />
 
         ) : (

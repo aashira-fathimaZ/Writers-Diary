@@ -356,6 +356,92 @@
   font-size: 14px;
 }
 
+.revision-panel {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--muted);
+  font-size: 0.9rem;
+}
+
+.revision-toggle,
+.revision-link {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.revision-toggle {
+  font: inherit;
+  font-weight: 600;
+}
+
+.revision-link {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.revision-body,
+.revision-form,
+.revision-list,
+.revision-list li {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.revision-body {
+  margin-top: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.revision-form input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.55rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.revision-form .primary-button {
+  width: 100%;
+}
+
+.revision-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.revision-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.revision-list li {
+  justify-items: start;
+  border-top: 1px solid var(--muted);
+  padding-block: 0.75rem;
+}
+
+.revision-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.revision-body [role="alert"] {
+  color: var(--danger);
+}
+
+.revision-panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 
 /* Smaller screens */
 

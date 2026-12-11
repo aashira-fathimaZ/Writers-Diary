@@ -27,7 +27,13 @@ import {
 
 import axios from "axios";
 
-import { saveDocumentContent } from "../../services/documents";
+import {
+  createRevision,
+  getRevisions,
+  restoreRevision,
+  saveDocumentContent,
+} from "../../services/documents";
+
 import {
   saveRecovery,
   removeRecovery,
@@ -36,10 +42,11 @@ import {
 } from "../../services/recovery";
 
 import type { RecoveryDraft } from "../../services/recovery";
-import type { StoryDocument } from "../../types";
+import type { Revision, StoryDocument } from "../../types";
 
 import "../../styles/editor.css";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 interface Props {
   userId: string;
@@ -47,8 +54,9 @@ interface Props {
   document: StoryDocument;
   onSaved: (document: StoryDocument) => void;
   onDirtyChange: (dirty: boolean) => void;
+  outlineBusy: boolean;
+  onHistoryBusyChange: (busy: boolean) => void;
 }
-
 
 function WritingEditor({
   userId,
@@ -56,6 +64,8 @@ function WritingEditor({
   document,
   onSaved,
   onDirtyChange,
+  outlineBusy,
+  onHistoryBusyChange,
 }: Props) {
 
   const [dirty, setDirty] = useState(false);
@@ -79,6 +89,26 @@ function WritingEditor({
   const mountedRef = useRef(false);
 
   const lastSavedChangeRef = useRef(0);
+  const queryClient = useQueryClient();
+
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [checkpointLabel, setCheckpointLabel] = useState("");
+  const [historyAction, setHistoryAction] = useState<
+    "checkpoint" | "restore" | null
+  >(null);
+  const [historyMessage, setHistoryMessage] = useState("");
+  const [historyError, setHistoryError] = useState("");
+
+  const historyLockRef = useRef(false);
+
+  const revisionKey = ["revisions", userId, document.id] as const;
+
+  const revisionsQuery = useQuery({
+    queryKey: revisionKey,
+    queryFn: () => getRevisions(document.id),
+    enabled: historyOpen,
+    staleTime: 0,
+  });
 
   const AUTOSAVE_DELAY = 1500;
 
@@ -240,6 +270,7 @@ function WritingEditor({
 
 
   async function handleSave() {
+    if (historyLockRef.current) return;
     if (!recoveryReady || recoveries.length > 0) {
       return;
     }
@@ -478,6 +509,134 @@ function WritingEditor({
     }
   }
 
+  const historyDisabled =
+    outlineBusy ||
+    historyAction !== null ||
+    dirty ||
+    saving ||
+    !recoveryReady ||
+    recoveries.length > 0 ||
+    reviewRequired;
+
+  async function runHistoryAction(revision?: Revision) {
+    if (
+      !editor ||
+      editor.isDestroyed ||
+      historyDisabled ||
+      historyLockRef.current ||
+      savingRef.current ||
+      changeRef.current !== lastSavedChangeRef.current
+    ) {
+      return;
+    }
+
+    const label = checkpointLabel.trim();
+
+    if (!revision && !label) {
+      setHistoryError("Enter a name for this checkpoint.");
+      return;
+    }
+
+    if (revision) {
+      const name = revision.label || `Version ${revision.version}`;
+      const confirmed = window.confirm(
+        `Restore “${name}” for “${document.title}”? ` +
+        "Your current saved title and text will be kept in a backup checkpoint."
+      );
+
+      if (!confirmed) return;
+    }
+
+    historyLockRef.current = true;
+    setHistoryAction(revision ? "restore" : "checkpoint");
+    onHistoryBusyChange(true);
+    setHistoryMessage("");
+    setHistoryError("");
+    editor.setEditable(false, false);
+
+    try {
+      if (revision) {
+        const restored = await restoreRevision(
+          document.id,
+          revision.id,
+          versionRef.current
+        );
+
+        if (!mountedRef.current || editor.isDestroyed) return;
+
+        // The API has already saved this content and incremented its version.
+        // Loading it into Tiptap must not schedule a second save.
+        editor.commands.setContent(restored.content, {
+          emitUpdate: false,
+        });
+
+        versionRef.current = restored.version;
+
+        const text = editor.getText();
+        setCharacterCount(text.length);
+        setWordCount(restored.word_count);
+
+        setError("");
+        onSaved(restored);
+
+        setHistoryMessage(
+          `Restored version ${revision.version}. ` +
+          `The current document is now version ${restored.version}.`
+        );
+      } else {
+        const checkpoint = await createRevision(document.id, label);
+
+        if (!mountedRef.current) return;
+
+        setCheckpointLabel("");
+        setHistoryMessage(
+          `Created “${label}” from saved version ${checkpoint.version}.`
+        );
+      }
+
+      await queryClient.invalidateQueries({
+        queryKey: revisionKey,
+        exact: true,
+      });
+    } catch (err) {
+      if (!mountedRef.current) return;
+
+      const status = axios.isAxiosError(err)
+        ? err.response?.status
+        : undefined;
+
+      if (status === 409) {
+        setHistoryError(
+          "A newer version of this chapter exists. " +
+          "Reopen the chapter to review it before restoring."
+        );
+      } else if (status === 401) {
+        setHistoryError(
+          "Your session has expired. Sign in again to use revision history."
+        );
+      } else if (status === 404) {
+        setHistoryError(
+          "This chapter or checkpoint is no longer available. Refresh history."
+        );
+      } else {
+        setHistoryError(
+          "Could not confirm the result. Refresh history and check the " +
+          "saved chapter before trying again."
+        );
+      }
+    } finally {
+      historyLockRef.current = false;
+
+      if (mountedRef.current) {
+        if (!editor.isDestroyed) {
+          editor.setEditable(true, false);
+        }
+        setHistoryAction(null);
+        onHistoryBusyChange(false);
+      }
+    }
+  }
+
 
   if (!editor || !recoveryReady) {
     return <p>Preparing your manuscript...</p>;
@@ -563,7 +722,11 @@ function WritingEditor({
 
 
   return (
-    <div className="editor-layout">
+    <div
+        className="editor-layout"
+        inert={historyAction !== null}
+        aria-busy={historyAction !== null}
+        >
 
       <section className="editor-center">
 
@@ -834,6 +997,114 @@ function WritingEditor({
           </div>
 
         </div>
+
+        <section className="revision-panel" aria-label="Revision history">
+          <button
+            type="button"
+            className="revision-toggle"
+            aria-expanded={historyOpen}
+            onClick={() => setHistoryOpen((open) => !open)}
+          >
+            {historyOpen ? "Hide revision history" : "Revision history"}
+          </button>
+
+          {historyOpen && (
+            <div className="revision-body">
+              <form
+                className="revision-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void runHistoryAction();
+                }}
+              >
+                <label htmlFor="checkpoint-name">Checkpoint name</label>
+
+                <input
+                  id="checkpoint-name"
+                  value={checkpointLabel}
+                  maxLength={255}
+                  placeholder="Before rewriting the ending"
+                  onChange={(event) => setCheckpointLabel(event.target.value)}
+                />
+
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={historyDisabled || !checkpointLabel.trim()}
+                >
+                  {historyAction === "checkpoint"
+                    ? "Creating checkpoint…"
+                    : "Create checkpoint"}
+                </button>
+              </form>
+
+              {(dirty || saving || reviewRequired) && (
+                <p className="revision-note">
+                  Finish saving your current changes to create or restore a checkpoint.
+                </p>
+              )}
+
+              {historyAction === "restore" && (
+                <p role="status">Restoring checkpoint…</p>
+              )}
+
+              {historyMessage && <p role="status">{historyMessage}</p>}
+              {historyError && <p role="alert">{historyError}</p>}
+
+              <div className="revision-heading">
+                <h3>Saved checkpoints</h3>
+                <button
+                  type="button"
+                  className="revision-link"
+                  disabled={revisionsQuery.isFetching}
+                  onClick={() => void revisionsQuery.refetch()}
+                >
+                  Refresh
+                </button>
+              </div>
+
+              {revisionsQuery.isPending && <p>Loading history…</p>}
+
+              {revisionsQuery.isError && (
+                <p role="alert">Couldn’t load revision history. Use Refresh to retry.</p>
+              )}
+
+              {revisionsQuery.isSuccess && revisionsQuery.data.length === 0 && (
+                <p className="revision-note">No checkpoints yet.</p>
+              )}
+
+              {revisionsQuery.data && revisionsQuery.data.length > 0 && (
+                <ul className="revision-list">
+                  {revisionsQuery.data.map((revision) => (
+                    <li key={revision.id}>
+                      <strong>
+                        {revision.label || `Checkpoint for version ${revision.version}`}
+                      </strong>
+
+                      <span className="revision-note">
+                        Version {revision.version}
+                        {" · "}
+                        <time dateTime={revision.created_at}>
+                          {new Date(revision.created_at).toLocaleString()}
+                        </time>
+                      </span>
+
+                      <button
+                        type="button"
+                        className="revision-link"
+                        disabled={historyDisabled}
+                        aria-label={`Restore ${revision.label || `version ${revision.version}`}`}
+                        onClick={() => void runHistoryAction(revision)}
+                      >
+                        Restore
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
 
 
         <div className="format-decoration">
