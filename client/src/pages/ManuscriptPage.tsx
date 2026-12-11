@@ -29,9 +29,20 @@ import {
   getDocuments,
   getDocument,
   createDocument,
+  updateDocument,
 } from "../services/documents";
 
-import type { StoryDocument } from "../types";
+import {
+  outlineRows,
+  nextPosition,
+  allowedParents,
+} from "../services/documentTree";
+
+import type {
+  DocumentSummary,
+  DocumentType,
+  StoryDocument,
+} from "../types";
 
 import "../styles/editor.css";
 
@@ -181,7 +192,10 @@ function ManuscriptPage() {
   }
 
 
-  async function addChapter() {
+  async function addItem(
+    type: DocumentType = "chapter",
+    parentId: string | null = null
+  ) {
 
     if (!manuscriptId || busy) return;
 
@@ -190,25 +204,22 @@ function ManuscriptPage() {
       return;
     }
 
-    const title = window.prompt(
-      "Chapter title",
-      `Chapter ${documents.length + 1}`
-    );
+    const title = window.prompt(`Title for the new ${type}`)?.trim();
 
-    if (!title?.trim()) return;
+    if (!title) return;
 
     setBusy(true);
     setError("");
 
     try {
 
-      const chapter = await createDocument(
+      const created = await createDocument(
         manuscriptId,
         {
-          title: title.trim(),
-          document_type: "chapter",
-          parent_id: null,
-          sort_order: documents.length,
+          title,
+          document_type: type,
+          parent_id: parentId,
+          sort_order: nextPosition(documents, parentId),
         }
       );
 
@@ -216,10 +227,47 @@ function ManuscriptPage() {
         queryKey: documentsKey,
       });
 
-      setSelectedDocument(chapter.id);
+      if (type !== "folder") {
+        setSelectedDocument(created.id);
+      }
 
     } catch {
-      setError("Unable to create chapter.");
+      setError(`Unable to create ${type}.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+
+  async function moveItem(
+    item: DocumentSummary,
+    parentId: string | null,
+    position: number
+  ) {
+    if (busy || dirty) return;
+
+    if (!Number.isSafeInteger(position) || position < 0 || position > 2147483647) {
+      setError("Enter a whole-number position between 0 and 2147483647.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await updateDocument(item.id, {
+        parent_id: parentId,
+        sort_order: position,
+      });
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: documentsKey }),
+        queryClient.invalidateQueries({
+          queryKey: ["document", user?.id, item.id],
+        }),
+      ]);
+    } catch {
+      setError("Unable to move this item. Check the destination and try again.");
     } finally {
       setBusy(false);
     }
@@ -339,46 +387,123 @@ function ManuscriptPage() {
 
           <hr />
 
-          <h3>Chapters</h3>
+          <h3>Manuscript outline</h3>
 
-          {documents.map((document) => (
-
-            <button
-              key={document.id}
-
-              className={
-                selectedDocument === document.id
-                  ? "chapter-item active"
-                  : "chapter-item"
-              }
-
-              disabled={
-                busy || document.document_type === "folder"
-              }
-
-              onClick={() =>
-                openDocument(document.id)
-              }
+          {outlineRows(documents).map(({ item, depth }) => (
+            <div
+              key={item.id}
+              style={{ paddingInlineStart: `${depth * 14}px` }}
             >
+              <button
+                type="button"
+                className={
+                  selectedDocument === item.id
+                    ? "chapter-item active"
+                    : "chapter-item"
+                }
+                disabled={
+                  busy || item.document_type === "folder"
+                }
+                onClick={() => openDocument(item.id)}
+              >
+                {item.document_type === "folder"
+                  ? <Folder size={17} />
+                  : <FileText size={17} />}
+                <span>{item.title}</span>
+              </button>
 
-              {document.document_type === "folder"
-                ? <Folder size={17} />
-                : <FileText size={17} />}
+              {item.document_type === "folder" && (
+                <button
+                  type="button"
+                  className="sidebar-action"
+                  disabled={busy || dirty}
+                  onClick={() => void addItem("chapter", item.id)}
+                >
+                  <Plus size={15} />
+                  Add chapter here
+                </button>
+              )}
 
-              <span>{document.title}</span>
+              {item.document_type === "chapter" && (
+                <button
+                  type="button"
+                  className="sidebar-action"
+                  disabled={busy || dirty}
+                  onClick={() => void addItem("scene", item.id)}
+                >
+                  <Plus size={15} />
+                  Add scene
+                </button>
+              )}
 
-            </button>
+              <details>
+                <summary>Move / order</summary>
+
+                <form
+                  key={`${item.id}:${item.parent_id}:${item.sort_order}`}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const fields = new FormData(event.currentTarget);
+                    const parentId = String(fields.get("parent") ?? "") || null;
+                    const position = Number(fields.get("position"));
+                    void moveItem(item, parentId, position);
+                  }}
+                >
+                  <label>
+                    Parent
+                    <select name="parent" defaultValue={item.parent_id ?? ""}>
+                      <option value="">Top level</option>
+                      {allowedParents(documents, item.id).map((parent) => (
+                        <option key={parent.id} value={parent.id}>
+                          {parent.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label>
+                    Position
+                    <input
+                      name="position"
+                      type="number"
+                      min={0}
+                      max={2147483647}
+                      step={1}
+                      required
+                      defaultValue={item.sort_order}
+                    />
+                  </label>
+
+                  <button type="submit" disabled={busy || dirty}>
+                    Apply
+                  </button>
+                </form>
+              </details>
+            </div>
           ))}
 
           {manuscriptId && (
-            <button
-              className="sidebar-action"
-              onClick={addChapter}
-              disabled={busy}
-            >
-              <Plus size={17} />
-              Add chapter
-            </button>
+            <>
+              <button
+                type="button"
+                className="sidebar-action"
+                onClick={() => void addItem("folder")}
+                disabled={busy || dirty}
+              >
+                <Plus size={17} />
+                Add folder
+              </button>
+
+              <button
+                type="button"
+                className="sidebar-action"
+                onClick={() => void addItem("chapter")}
+                disabled={busy || dirty}
+              >
+                <Plus size={17} />
+                Add chapter
+              </button>
+            </>
           )}
 
           {error && (
