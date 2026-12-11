@@ -57,6 +57,18 @@ export function useAuth() {
       queryKey: ["projects"],
     });
 
+    queryClient.removeQueries({
+      queryKey: ["manuscripts"],
+    });
+
+    queryClient.removeQueries({
+      queryKey: ["documents"],
+    });
+
+    queryClient.removeQueries({
+      queryKey: ["revisions"],
+    });
+
     queryClient.setQueryData(
       ["current-user"],
       response.data
@@ -73,6 +85,18 @@ export function useAuth() {
 
     queryClient.removeQueries({
       queryKey: ["projects"],
+    });
+
+    queryClient.removeQueries({
+      queryKey: ["manuscripts"],
+    });
+
+    queryClient.removeQueries({
+      queryKey: ["documents"],
+    });
+
+    queryClient.removeQueries({
+      queryKey: ["revisions"],
     });
 
     queryClient.setQueryData(

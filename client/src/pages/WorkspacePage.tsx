@@ -25,7 +25,7 @@ import { useAuth } from "../hooks/useAuth";
 
 
 const workspaceTools = [
-  { name: "Manuscript", icon: BookOpen },
+  { name: "Manuscript", icon: BookOpen, path: "manuscript" },
   { name: "World building", icon: Globe },
   { name: "Connections", icon: Network },
   { name: "Timeline", icon: CalendarDays },
@@ -132,10 +132,25 @@ function WorkspacePage() {
           {workspaceTools.map((tool) => {
             const Icon = tool.icon;
 
+            if (tool.path) {
+              return (
+                <Link
+                  key={tool.name}
+                  to={`/projects/${project.id}/${tool.path}`}
+                  className="flex items-center gap-3 rounded-lg px-3 py-3 font-medium transition-colors hover:opacity-80"
+                  style={{ color: "var(--accent)" }}
+                >
+                  <Icon size={19} strokeWidth={1.5} />
+
+                  {tool.name}
+                </Link>
+              );
+            }
+
             return (
               <div
                 key={tool.name}
-                className="flex items-center gap-3 rounded-lg px-3 py-3"
+                className="flex items-center gap-3 rounded-lg px-3 py-3 opacity-60"
               >
                 <Icon size={19} strokeWidth={1.5} />
 
@@ -177,12 +192,13 @@ function WorkspacePage() {
               "Your story is waiting to be written."}
           </p>
 
-          <p
-            className="mt-12 text-sm"
-            style={{ color: "var(--muted)" }}
+          <Link
+            to={`/projects/${project.id}/manuscript`}
+            className="primary-button mt-8 inline-flex items-center gap-2 rounded-lg px-5 py-2.5"
           >
-            Writing and planning tools are coming soon.
-          </p>
+            <BookOpen size={18} />
+            Open Manuscript
+          </Link>
 
         </section>
 

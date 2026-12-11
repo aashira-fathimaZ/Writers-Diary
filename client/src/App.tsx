@@ -9,6 +9,7 @@ import { useAuth } from "./hooks/useAuth";
 import AuthPage from "./pages/AuthPage";
 import LibraryPage from "./pages/LibraryPage";
 import WorkspacePage from "./pages/WorkspacePage";
+import ManuscriptPage from "./pages/ManuscriptPage";
 import Health from "./Health";
 
 function App() {
@@ -24,7 +25,7 @@ function App() {
     );
   }
 
-  if (error) {
+  if (error && !user) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4">
 
@@ -42,62 +43,92 @@ function App() {
   }
 
   return (
-    <Routes>
+    <>
+      {error && user && (
+        <div
+          role="alert"
+          className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-xl border border-amber-300 bg-amber-50 px-5 py-3 text-sm text-amber-950 shadow-lg"
+        >
+          <span>
+            Connection interrupted. Changes may be unsaved.
+          </span>
 
-      <Route
-        path="/"
-        element={
-          <Navigate to={user ? "/library" : "/login"} replace />
-        }
-      />
+          <button
+            type="button"
+            className="font-semibold underline"
+            onClick={() => void retry()}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
-      <Route
-        path="/login"
-        element={
-          user
-            ? <Navigate to="/library" replace />
-            : <AuthPage key="login" mode="login" />
-        }
-      />
+      <Routes>
 
-      <Route
-        path="/signup"
-        element={
-          user
-            ? <Navigate to="/library" replace />
-            : <AuthPage key="signup" mode="signup" />
-        }
-      />
+        <Route
+          path="/"
+          element={
+            <Navigate to={user ? "/library" : "/login"} replace />
+          }
+        />
 
-      <Route
-        path="/library"
-        element={
-          user
-            ? <LibraryPage key={user.id} />
-            : <Navigate to="/login" replace />
-        }
-      />
+        <Route
+          path="/login"
+          element={
+            user
+              ? <Navigate to="/library" replace />
+              : <AuthPage key="login" mode="login" />
+          }
+        />
 
-      <Route
-        path="/projects/:projectId"
-        element={
-          user
-            ? <WorkspacePage key={user.id} />
-            : <Navigate to="/login" replace />
-        }
-      />
+        <Route
+          path="/signup"
+          element={
+            user
+              ? <Navigate to="/library" replace />
+              : <AuthPage key="signup" mode="signup" />
+          }
+        />
 
-      <Route
-        path="/health"
-        element={<Health />}
-      />
+        <Route
+          path="/library"
+          element={
+            user
+              ? <LibraryPage key={user.id} />
+              : <Navigate to="/login" replace />
+          }
+        />
 
-      <Route
-        path="*"
-        element={<Navigate to="/" replace />}
-      />
+        <Route
+          path="/projects/:projectId"
+          element={
+            user
+              ? <WorkspacePage key={user.id} />
+              : <Navigate to="/login" replace />
+          }
+        />
 
-    </Routes>
+        <Route
+          path="/projects/:projectId/manuscript"
+          element={
+            user
+              ? <ManuscriptPage key={user.id} />
+              : <Navigate to="/login" replace />
+          }
+        />
+
+        <Route
+          path="/health"
+          element={<Health />}
+        />
+
+        <Route
+          path="*"
+          element={<Navigate to="/" replace />}
+        />
+
+      </Routes>
+    </>
   );
 }
 
