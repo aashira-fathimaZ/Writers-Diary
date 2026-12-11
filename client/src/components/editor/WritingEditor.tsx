@@ -4,6 +4,7 @@ import {
   useEditor,
   EditorContent,
 } from "@tiptap/react";
+import type { JSONContent } from "@tiptap/react";
 
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -27,13 +28,21 @@ import {
 import axios from "axios";
 
 import { saveDocumentContent } from "../../services/documents";
+import {
+  saveRecovery,
+  removeRecovery,
+  findRecoveries,
+} from "../../services/recovery";
 
+import type { RecoveryDraft } from "../../services/recovery";
 import type { StoryDocument } from "../../types";
 
 import "../../styles/editor.css";
 
 
 interface Props {
+  userId: string;
+  projectId: string;
   document: StoryDocument;
   onSaved: (document: StoryDocument) => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -41,6 +50,8 @@ interface Props {
 
 
 function WritingEditor({
+  userId,
+  projectId,
   document,
   onSaved,
   onDirtyChange,
@@ -69,6 +80,56 @@ function WritingEditor({
 
   const AUTOSAVE_DELAY = 1500;
 
+  const [recoveryId] = useState(
+    () => crypto.randomUUID()
+  );
+
+  const [recoveries, setRecoveries] = useState<
+    RecoveryDraft[]
+  >([]);
+
+  const [recoveryReady, setRecoveryReady] =
+    useState(false);
+
+  const [recoveryWarning, setRecoveryWarning] =
+    useState("");
+
+  const [reviewRequired, setReviewRequired] =
+    useState(false);
+
+  const recoveryQueue = useRef<Promise<void>>(
+    Promise.resolve()
+  );
+
+  function queueRecovery(
+    action: () => Promise<void>
+  ) {
+    recoveryQueue.current = recoveryQueue.current
+      .then(action)
+      .catch(() => {
+        if (mountedRef.current) {
+          setRecoveryWarning(
+            "Local recovery is unavailable. Keep a separate copy of your writing."
+          );
+        }
+      });
+  }
+
+  function persistRecovery(content: JSONContent) {
+    const draft: RecoveryDraft = {
+      id: recoveryId,
+      userId,
+      projectId,
+      manuscriptId: document.manuscript_id,
+      documentId: document.id,
+      baseVersion: versionRef.current,
+      content,
+      updatedAt: new Date().toISOString(),
+    };
+
+    queueRecovery(() => saveRecovery(draft));
+  }
+
   useEffect(() => {
     mountedRef.current = true;
 
@@ -77,6 +138,50 @@ function WritingEditor({
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadRecovery() {
+      try {
+        const drafts = await findRecoveries(
+          userId,
+          projectId,
+          document.manuscript_id,
+          document.id
+        );
+
+        if (!cancelled) {
+          setRecoveries(
+            drafts.filter(
+              (draft) => draft.id !== recoveryId
+            )
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setRecoveryWarning(
+            "Unable to access local recovery storage."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setRecoveryReady(true);
+        }
+      }
+    }
+
+    void loadRecovery();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    userId,
+    projectId,
+    document.id,
+    document.manuscript_id,
+    recoveryId,
+  ]);
 
   const editor = useEditor({
     extensions: [
@@ -126,11 +231,17 @@ function WritingEditor({
 
       setDirty(true);
       onDirtyChange(true);
+
+      persistRecovery(editor.getJSON());
     },
   });
 
 
   async function handleSave() {
+    if (!recoveryReady || recoveries.length > 0) {
+      return;
+    }
+
     if (
       !editor ||
       editor.isDestroyed ||
@@ -167,8 +278,18 @@ function WritingEditor({
 
       // The writer may have continued typing during the request.
       if (changeRef.current === savedChange) {
-        setDirty(false);
-        onDirtyChange(false);
+        queueRecovery(() => removeRecovery(recoveryId));
+
+        if (mountedRef.current) {
+          setDirty(false);
+          onDirtyChange(false);
+          setReviewRequired(false);
+        }
+      } else if (
+        mountedRef.current &&
+        !editor.isDestroyed
+      ) {
+        persistRecovery(editor.getJSON());
       }
     } catch (err) {
       if (!mountedRef.current) return;
@@ -209,7 +330,15 @@ function WritingEditor({
   });
 
   useEffect(() => {
-    if (!editor || !dirty || saving || error) {
+    if (
+      !editor ||
+      !dirty ||
+      saving ||
+      error ||
+      !recoveryReady ||
+      recoveries.length > 0 ||
+      reviewRequired
+    ) {
       return;
     }
 
@@ -220,7 +349,16 @@ function WritingEditor({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [editor, dirty, saving, error, editNumber]);
+  }, [
+    editor,
+    dirty,
+    saving,
+    error,
+    editNumber,
+    recoveryReady,
+    recoveries.length,
+    reviewRequired,
+  ]);
 
 
   useEffect(() => {
@@ -269,8 +407,146 @@ function WritingEditor({
   });
 
 
-  if (!editor) {
+  async function recoverDraft(draft: RecoveryDraft) {
+    if (!editor) return;
+
+    const versionChanged =
+      draft.baseVersion !== versionRef.current;
+
+    if (
+      versionChanged &&
+      !window.confirm(
+        "The server version has changed. Load the local copy for review? Nothing will be saved to the server automatically."
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await saveRecovery({
+        ...draft,
+        id: recoveryId,
+        updatedAt: new Date().toISOString(),
+      });
+
+      setReviewRequired(true);
+
+      editor.commands.setContent(draft.content, {
+        emitUpdate: true,
+        errorOnInvalidContent: true,
+      });
+
+      setRecoveries([]);
+
+      setError("");
+    } catch {
+      setRecoveryWarning(
+        "Recovery failed. Your original local copy has been retained."
+      );
+    }
+  }
+
+  async function discardRecovery(draft: RecoveryDraft) {
+    const confirmed = window.confirm(
+      "Delete this local recovery copy permanently? This will not change your saved manuscript."
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await removeRecovery(draft.id);
+
+      setRecoveries((previous) =>
+        previous.filter((item) => item.id !== draft.id)
+      );
+    } catch {
+      setRecoveryWarning(
+        "Unable to remove the local recovery copy."
+      );
+    }
+  }
+
+
+  if (!editor || !recoveryReady) {
     return <p>Preparing your manuscript...</p>;
+  }
+
+  if (recoveries.length > 0) {
+    return (
+      <section className="flex flex-1 items-center justify-center overflow-auto p-8">
+        <div className="w-full max-w-xl rounded-2xl border p-8 shadow-sm">
+
+          <h2 className="mb-4 font-serif text-3xl">
+            We found unsaved writing
+          </h2>
+
+          <p className="mb-6">
+            A local copy of this chapter exists on this device.
+            It may also belong to another open tab.
+          </p>
+
+          {recoveries.map((draft) => (
+            <div
+              key={draft.id}
+              className="mb-5 rounded-xl border p-4"
+            >
+              <p className="mb-2 font-semibold">
+                {document.title}
+              </p>
+
+              <p className="mb-2 text-sm">
+                {new Date(
+                  draft.updatedAt
+                ).toLocaleString()}
+              </p>
+
+              <p className="mb-4 text-sm">
+                Local base version {draft.baseVersion}
+                {" · "}
+                Server version {document.version}
+              </p>
+
+              <div className="flex flex-wrap gap-3">
+
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => void recoverDraft(draft)}
+                >
+                  Recover writing
+                </button>
+
+                <button
+                  type="button"
+                  className="rounded-lg border px-4 py-2"
+                  onClick={() =>
+                    void discardRecovery(draft)
+                  }
+                >
+                  Delete local copy
+                </button>
+
+              </div>
+            </div>
+          ))}
+
+          <button
+            type="button"
+            className="underline"
+            onClick={() => setRecoveries([])}
+          >
+            Continue with saved version
+          </button>
+
+          {recoveryWarning && (
+            <p role="alert" className="mt-4 text-red-600">
+              {recoveryWarning}
+            </p>
+          )}
+
+        </div>
+      </section>
+    );
   }
 
 
@@ -278,6 +554,25 @@ function WritingEditor({
     <div className="editor-layout">
 
       <section className="editor-center">
+
+        {recoveryWarning && (
+          <div
+            role="alert"
+            className="bg-amber-100 px-5 py-3 text-sm text-amber-950"
+          >
+            {recoveryWarning}
+          </div>
+        )}
+
+        {reviewRequired && (
+          <div
+            role="status"
+            className="bg-amber-100 px-5 py-3 text-sm text-amber-950"
+          >
+            Recovered writing loaded. Review your changes and
+            press Save to update the server version.
+          </div>
+        )}
 
         <div className="editor-toolbar">
 

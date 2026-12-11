@@ -375,10 +375,12 @@ function ManuscriptPage() {
         </aside>
 
 
-        {selectedDocument && documentQuery.data ? (
+        {user && projectId && selectedDocument && documentQuery.data ? (
 
           <WritingEditor
-            key={selectedDocument}
+            key={`${user!.id}:${projectId}:${selectedDocument}`}
+            userId={user!.id}
+            projectId={projectId!}
             document={documentQuery.data}
             onSaved={handleSaved}
             onDirtyChange={setDirty}
