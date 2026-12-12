@@ -11,6 +11,7 @@ import LibraryPage from "./pages/LibraryPage";
 import WorkspacePage from "./pages/WorkspacePage";
 import ManuscriptPage from "./pages/ManuscriptPage";
 import WorldBuildingPage from "./pages/WorldBuildingPage";
+import ConnectionsPage from "./pages/ConnectionsPage";
 import Health from "./Health";
 
 function App() {
@@ -123,6 +124,15 @@ function App() {
           element={
             user
               ? <WorldBuildingPage key={user.id} userId={user.id} />
+              : <Navigate to="/login" replace />
+          }
+        />
+
+        <Route
+          path="/projects/:projectId/connections"
+          element={
+            user
+              ? <ConnectionsPage key={user.id} userId={user.id} />
               : <Navigate to="/login" replace />
           }
         />
