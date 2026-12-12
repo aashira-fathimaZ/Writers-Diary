@@ -14,6 +14,7 @@ import WorldBuildingPage from "./pages/WorldBuildingPage";
 import ConnectionsPage from "./pages/ConnectionsPage";
 import TimelinePage from "./pages/TimelinePage";
 import Health from "./Health";
+import IdeaDumpPage from "./pages/IdeaDumpPage";
 
 function App() {
   const { user, loading, error, retry } = useAuth();
@@ -143,6 +144,15 @@ function App() {
           element={
             user
               ? <TimelinePage key={user.id} userId={user.id} />
+              : <Navigate to="/login" replace />
+          }
+        />
+
+        <Route
+          path="/projects/:projectId/ideas"
+          element={
+            user
+              ? <IdeaDumpPage key={user.id} userId={user.id} />
               : <Navigate to="/login" replace />
           }
         />
