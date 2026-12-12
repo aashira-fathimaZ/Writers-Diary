@@ -31,7 +31,7 @@ const workspaceTools = [
   { name: "Timeline", icon: CalendarDays, path: "timeline"  },
   { name: "Idea dump", icon: Lightbulb, path: "ideas" },
   { name: "Vision board", icon: Images, path:"vision-board" },
-  { name: "Whiteboard", icon: PencilRuler },
+  { name: "Whiteboard", icon: PencilRuler, path: "whiteboard" },
 ];
 
 
