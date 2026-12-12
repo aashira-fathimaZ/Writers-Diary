@@ -1,0 +1,43 @@
+from urllib.parse import quote
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Response
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.dependencies import get_current_user
+from app.db.session import get_db
+from app.models import User
+from app.services.manuscript_export_service import export_manuscript_text
+
+
+router = APIRouter(tags=["Manuscript exports"])
+
+
+@router.get("/manuscripts/{manuscript_id}/export/txt", response_class=Response)
+async def download_txt(
+    manuscript_id: UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    title, text = await export_manuscript_text(db, manuscript_id, user.id)
+
+    # Keep Unicode titles while removing path separators and characters
+    # that cause problems in Windows filenames.
+    safe_title = "".join(
+        char if char.isprintable() and char not in '<>:"/\\|?*' else "_"
+        for char in title
+    ).strip(" .")[:80] or "Draft"
+
+    filename = f"Manuscript - {safe_title}.txt"
+
+    return Response(
+        content=text.encode("utf-8"),
+        media_type="text/plain; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                "attachment; filename=\"manuscript.txt\"; "
+                f"filename*=UTF-8''{quote(filename, safe='')}"
+            ),
+            "Cache-Control": "private, no-store",
+        },
+    )

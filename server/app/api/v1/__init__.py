@@ -15,6 +15,8 @@ from app.api.v1.story_planning import router as story_planning_router
 
 from app.api.v1.project_boards import router as project_boards_router
 
+from app.api.v1.manuscript_exports import router as manuscript_exports_router
+
 api_router = APIRouter(prefix="/v1")
 
 api_router.include_router(health_router)
@@ -26,3 +28,4 @@ api_router.include_router(world_entries_router)
 api_router.include_router(world_relationships_router)
 api_router.include_router(story_planning_router)
 api_router.include_router(project_boards_router)
+api_router.include_router(manuscript_exports_router)

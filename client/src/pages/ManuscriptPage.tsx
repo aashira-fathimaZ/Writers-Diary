@@ -391,6 +391,29 @@ function ManuscriptPage() {
             New draft
           </button>
 
+          {manuscriptId && (
+            <div className="mt-2">
+              {dirty || busy ? (
+                <button
+                  type="button"
+                  className="sidebar-action"
+                  disabled
+                  title="Finish saving before exporting this draft."
+                >
+                  Download draft (.txt)
+                </button>
+              ) : (
+                <a
+                  className="sidebar-action"
+                  href={`/api/v1/manuscripts/${manuscriptId}/export/txt`}
+                  download
+                >
+                  Download draft (.txt)
+                </a>
+              )}
+            </div>
+          )}
+
           <hr />
 
           <h3>Manuscript outline</h3>
