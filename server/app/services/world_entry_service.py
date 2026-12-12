@@ -10,7 +10,7 @@ from app.schemas.world_entry import (
     WorldEntryKind,
     WorldEntryUpdate,
 )
-
+from app.models import Project, WorldEntry, WorldRelationship
 
 class WorldEntryService:
     def __init__(self, db: AsyncSession):
@@ -102,6 +102,28 @@ class WorldEntryService:
         data: WorldEntryUpdate,
     ) -> WorldEntry:
         entry = await self.get_entry(project_id, entry_id, owner_id, lock=True)
+        if (
+            "kind" in data.model_fields_set
+            and entry.kind == "character"
+            and data.kind != "character"
+        ):
+            family_edge = await self.db.scalar(
+                select(WorldRelationship.id)
+                .where(
+                    WorldRelationship.project_id == project_id,
+                    WorldRelationship.kind == "parent_of",
+                    (
+                        (WorldRelationship.source_entry_id == entry_id)
+                        | (WorldRelationship.target_entry_id == entry_id)
+                    ),
+                )
+                .limit(1)
+            )
+            if family_edge is not None:
+                raise HTTPException(
+                    409,
+                    "Remove this character's family relationships before changing its type.",
+                )
 
         for field, value in data.model_dump(exclude_unset=True).items():
             setattr(entry, field, value)
