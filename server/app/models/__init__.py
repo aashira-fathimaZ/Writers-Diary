@@ -9,6 +9,7 @@ from app.models.world_entry import WorldEntry
 from app.models.world_relationship import WorldRelationship
 from app.models.timeline_event import TimelineEvent
 from app.models.idea_note import IdeaNote
+from app.models.project_board import ProjectBoard
 
 __all__ = [
     "Base",
@@ -22,4 +23,5 @@ __all__ = [
     "WorldRelationship",
     "TimelineEvent",
     "IdeaNote",
+    "ProjectBoard",
 ]
