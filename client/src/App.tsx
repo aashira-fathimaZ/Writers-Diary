@@ -15,6 +15,8 @@ import ConnectionsPage from "./pages/ConnectionsPage";
 import TimelinePage from "./pages/TimelinePage";
 import Health from "./Health";
 import IdeaDumpPage from "./pages/IdeaDumpPage";
+import VisionBoardPage from "./pages/VisionBoardPage";
+import WhiteboardPage from "./pages/WhiteboardPage";
 
 function App() {
   const { user, loading, error, retry } = useAuth();
@@ -153,6 +155,24 @@ function App() {
           element={
             user
               ? <IdeaDumpPage key={user.id} userId={user.id} />
+              : <Navigate to="/login" replace />
+          }
+        />
+
+        <Route
+          path="/projects/:projectId/vision-board"
+          element={
+            user
+              ? <VisionBoardPage key={user.id} userId={user.id} />
+              : <Navigate to="/login" replace />
+          }
+        />
+
+        <Route
+          path="/projects/:projectId/whiteboard"
+          element={
+            user
+              ? <WhiteboardPage key={user.id} userId={user.id} />
               : <Navigate to="/login" replace />
           }
         />

@@ -16,6 +16,8 @@ from app.models import WorldEntry, WorldRelationship
 
 from app.models import IdeaNote, TimelineEvent
 
+from app.models import ProjectBoard
+
 @pytest_asyncio.fixture
 async def db():
     engine = create_async_engine(
@@ -465,6 +467,120 @@ async def test_planning_invalid_values_rejected(db, model, fields, constraint):
     with pytest.raises(IntegrityError) as caught:
         async with db.begin_nested():
             db.add(model(project_id=project.id, **fields))
+            await db.flush()
+
+    assert constraint in str(caught.value.orig)
+
+@pytest.mark.asyncio
+async def test_board_contents_survive_reload(db):
+    project = await make_planning_project(db, "The Forgotten Crown")
+
+    card_id = str(uuid.uuid4())
+    stroke_id = str(uuid.uuid4())
+
+    vision = ProjectBoard(
+        project_id=project.id,
+        kind="vision",
+        content={
+            "items": [
+                {
+                    "id": card_id,
+                    "type": "reference",
+                    "caption": "Westmere before dawn",
+                    "source_url": "https://www.pinterest.com/pin/123456789/",
+                    "x": 120,
+                    "y": 80,
+                }
+            ],
+            "connections": [],
+        },
+    )
+
+    whiteboard = ProjectBoard(
+        project_id=project.id,
+        kind="whiteboard",
+        content={
+            "items": [
+                {
+                    "id": stroke_id,
+                    "type": "stroke",
+                    "color": "#586c46",
+                    "width": 3,
+                    "points": [[10, 20], [14, 24], [20, 29]],
+                }
+            ],
+            "connections": [],
+        },
+    )
+
+    db.add_all([vision, whiteboard])
+    await db.flush()
+    await db.refresh(vision)
+    await db.refresh(whiteboard)
+
+    assert vision.id != whiteboard.id
+    assert vision.version == whiteboard.version == 1
+    assert vision.content["items"][0]["caption"] == "Westmere before dawn"
+    assert whiteboard.content["items"][0]["points"][-1] == [20, 29]
+
+    # Assign a new JSON value so SQLAlchemy detects the layout change.
+    moved_card = {**vision.content["items"][0], "x": 260}
+    vision.content = {**vision.content, "items": [moved_card]}
+    vision.version += 1
+    await db.flush()
+    await db.refresh(vision)
+
+    assert vision.content["items"][0]["x"] == 260
+    assert vision.version == 2
+    assert whiteboard.version == 1
+
+
+@pytest.mark.asyncio
+async def test_board_kind_is_unique_within_project(db):
+    first = await make_planning_project(db, "First story")
+    second = Project(owner_id=first.owner_id, title="Second story")
+    db.add(second)
+    await db.flush()
+
+    first_board = ProjectBoard(project_id=first.id, kind="vision")
+    second_board = ProjectBoard(project_id=second.id, kind="vision")
+    db.add_all([first_board, second_board])
+    await db.flush()
+    await db.refresh(first_board)
+
+    assert first_board.content == {"items": [], "connections": []}
+    assert first_board.id != second_board.id
+
+    with pytest.raises(IntegrityError) as caught:
+        async with db.begin_nested():
+            db.add(ProjectBoard(project_id=first.id, kind="vision"))
+            await db.flush()
+
+    assert "uq_project_boards_project_kind" in str(caught.value.orig)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("fields", "constraint"),
+    [
+        ({"kind": "unknown"}, "ck_project_boards_kind"),
+        ({"kind": "vision", "version": 0}, "ck_project_boards_version"),
+        (
+            {"kind": "vision", "content": {"items": []}},
+            "ck_project_boards_content_shape",
+        ),
+        (
+            {"kind": "whiteboard", "content": {"items": {}, "connections": []}},
+            "ck_project_boards_content_shape",
+        ),
+    ],
+)
+async def test_board_invalid_values_rejected(db, fields, constraint):
+    project = await make_planning_project(db, "Board validation")
+
+    with pytest.raises(IntegrityError) as caught:
+        async with db.begin_nested():
+            db.add(ProjectBoard(project_id=project.id, **fields))
             await db.flush()
 
     assert constraint in str(caught.value.orig)
