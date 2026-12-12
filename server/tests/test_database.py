@@ -12,7 +12,7 @@ from app.models import User, Project, Manuscript, Document, Revision
 
 from sqlalchemy import select
 
-from app.models import WorldEntry
+from app.models import WorldEntry, WorldRelationship
 
 @pytest_asyncio.fixture
 async def db():
@@ -264,6 +264,100 @@ async def test_invalid_world_entry_is_rejected(db, kind, name, constraint):
     with pytest.raises(IntegrityError) as caught:
         async with db.begin_nested():
             db.add(WorldEntry(project_id=project.id, kind=kind, name=name))
+            await db.flush()
+
+    assert constraint in str(caught.value.orig)
+
+async def make_relationship_entries(db):
+    writer = User(email=f"{uuid.uuid4()}@example.com")
+    db.add(writer)
+    await db.flush()
+
+    crown = Project(owner_id=writer.id, title="The Forgotten Crown")
+    sea = Project(owner_id=writer.id, title="The Glass Sea")
+    db.add_all([crown, sea])
+    await db.flush()
+
+    mira = WorldEntry(project_id=crown.id, kind="character", name="Mira")
+    westmere = WorldEntry(project_id=crown.id, kind="place", name="Westmere")
+    harbor = WorldEntry(project_id=sea.id, kind="place", name="Harbor")
+    db.add_all([mira, westmere, harbor])
+    await db.flush()
+
+    return crown, mira, westmere, harbor
+
+
+@pytest.mark.asyncio
+async def test_world_relationship_persists_and_cleans_up(db):
+    crown, mira, westmere, _ = await make_relationship_entries(db)
+
+    edge = WorldRelationship(
+        project_id=crown.id,
+        source_entry_id=mira.id,
+        target_entry_id=westmere.id,
+        kind="general",
+        label="lives in",
+    )
+    db.add(edge)
+    await db.flush()
+
+    edge_id = edge.id
+    found = await db.scalar(
+        select(WorldRelationship).where(WorldRelationship.id == edge_id)
+    )
+    assert found.source_entry_id == mira.id
+    assert found.target_entry_id == westmere.id
+    assert found.label == "lives in"
+
+    # Removing the place cleans up its incoming edge and preserves Mira.
+    await db.delete(westmere)
+    await db.flush()
+
+    remaining_edge = await db.scalar(
+        select(WorldRelationship.id).where(WorldRelationship.id == edge_id)
+    )
+    remaining_mira = await db.scalar(
+        select(WorldEntry.id).where(WorldEntry.id == mira.id)
+    )
+
+    assert remaining_edge is None
+    assert remaining_mira == mira.id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("case", "constraint"),
+    [
+        ("foreign_source", "fk_world_relationships_source"),
+        ("foreign_target", "fk_world_relationships_target"),
+        ("self_link", "ck_world_relationships_distinct_entries"),
+        ("duplicate", "uq_world_relationships_edge"),
+    ],
+)
+async def test_invalid_world_relationship_rejected(db, case, constraint):
+    crown, mira, westmere, harbor = await make_relationship_entries(db)
+
+    data = {
+        "project_id": crown.id,
+        "source_entry_id": mira.id,
+        "target_entry_id": westmere.id,
+        "kind": "general",
+        "label": "lives in",
+    }
+
+    if case == "foreign_source":
+        data["source_entry_id"] = harbor.id
+    elif case == "foreign_target":
+        data["target_entry_id"] = harbor.id
+    elif case == "self_link":
+        data["target_entry_id"] = mira.id
+    elif case == "duplicate":
+        db.add(WorldRelationship(**data))
+        await db.flush()
+
+    with pytest.raises(IntegrityError) as caught:
+        async with db.begin_nested():
+            db.add(WorldRelationship(**data))
             await db.flush()
 
     assert constraint in str(caught.value.orig)

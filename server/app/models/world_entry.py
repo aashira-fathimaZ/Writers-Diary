@@ -7,6 +7,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+)
 
 class WorldEntry(Base):
     __tablename__ = "world_entries"
@@ -19,6 +28,11 @@ class WorldEntry(Base):
         CheckConstraint(
             "length(trim(name)) > 0",
             name="ck_world_entries_name_nonblank",
+        ),
+        UniqueConstraint(
+            "project_id",
+            "id",
+            name="uq_world_entries_project_id_id",
         ),
         Index("ix_world_entries_project_kind", "project_id", "kind"),
     )
