@@ -10,6 +10,9 @@ from sqlalchemy.pool import NullPool
 from app.core.config import settings
 from app.models import User, Project, Manuscript, Document, Revision
 
+from sqlalchemy import select
+
+from app.models import WorldEntry
 
 @pytest_asyncio.fixture
 async def db():
@@ -185,3 +188,82 @@ async def test_cross_manuscript_parent_rejected(db):
         await db.flush()
 
     assert "fk_document_parent" in str(error.value)
+
+@pytest.mark.asyncio
+async def test_world_entries_belong_to_their_project(db):
+    writer = User(email=f"{uuid.uuid4()}@example.com")
+    db.add(writer)
+    await db.flush()
+
+    crown = Project(owner_id=writer.id, title="The Forgotten Crown")
+    sea = Project(owner_id=writer.id, title="The Glass Sea")
+    db.add_all([crown, sea])
+    await db.flush()
+
+    mira = WorldEntry(
+        project_id=crown.id,
+        kind="character",
+        name="Mira",
+        summary="A royal courier.",
+        notes="She recognizes every seal in the kingdom.",
+    )
+    westmere = WorldEntry(
+        project_id=crown.id,
+        kind="place",
+        name="Westmere",
+    )
+    other_mira = WorldEntry(
+        project_id=sea.id,
+        kind="character",
+        name="Mira",
+        summary="A lighthouse keeper.",
+    )
+    db.add_all([mira, westmere, other_mira])
+    await db.flush()
+
+    crown_entries = (
+        await db.scalars(
+            select(WorldEntry)
+            .where(WorldEntry.project_id == crown.id)
+            .order_by(WorldEntry.name)
+        )
+    ).all()
+
+    assert [(entry.name, entry.kind) for entry in crown_entries] == [
+        ("Mira", "character"),
+        ("Westmere", "place"),
+    ]
+    assert other_mira.id not in {entry.id for entry in crown_entries}
+
+    mira.notes = "She has started breaking the seals."
+    await db.flush()
+    await db.refresh(mira)
+
+    assert mira.notes == "She has started breaking the seals."
+    assert mira.created_at is not None
+    assert mira.updated_at is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("kind", "name", "constraint"),
+    [
+        ("unknown", "Mira", "ck_world_entries_kind"),
+        ("character", "   ", "ck_world_entries_name_nonblank"),
+    ],
+)
+async def test_invalid_world_entry_is_rejected(db, kind, name, constraint):
+    writer = User(email=f"{uuid.uuid4()}@example.com")
+    db.add(writer)
+    await db.flush()
+
+    project = Project(owner_id=writer.id, title="World entry checks")
+    db.add(project)
+    await db.flush()
+
+    with pytest.raises(IntegrityError) as caught:
+        async with db.begin_nested():
+            db.add(WorldEntry(project_id=project.id, kind=kind, name=name))
+            await db.flush()
+
+    assert constraint in str(caught.value.orig)
