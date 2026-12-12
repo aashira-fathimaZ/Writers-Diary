@@ -10,6 +10,8 @@ from app.api.v1.documents import router as documents_router
 from app.api.v1.world_entries import router as world_entries_router
 
 from app.api.v1.world_relationships import router as world_relationships_router
+
+from app.api.v1.story_planning import router as story_planning_router
 api_router = APIRouter(prefix="/v1")
 
 api_router.include_router(health_router)
@@ -19,3 +21,4 @@ api_router.include_router(manuscripts_router)
 api_router.include_router(documents_router)
 api_router.include_router(world_entries_router)
 api_router.include_router(world_relationships_router)
+api_router.include_router(story_planning_router)
