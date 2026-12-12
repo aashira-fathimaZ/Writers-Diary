@@ -7,6 +7,8 @@ from app.models.revision import Revision
 from app.models.auth_session import AuthSession
 from app.models.world_entry import WorldEntry
 from app.models.world_relationship import WorldRelationship
+from app.models.timeline_event import TimelineEvent
+from app.models.idea_note import IdeaNote
 
 __all__ = [
     "Base",
@@ -18,4 +20,6 @@ __all__ = [
     "AuthSession",
     "WorldEntry",
     "WorldRelationship",
+    "TimelineEvent",
+    "IdeaNote",
 ]

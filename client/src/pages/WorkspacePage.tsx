@@ -28,8 +28,8 @@ const workspaceTools = [
   { name: "Manuscript", icon: BookOpen, path: "manuscript" },
   { name: "World building", icon: Globe, path: "world-building" },
   { name: "Connections", icon: Network, path: "connections" },
-  { name: "Timeline", icon: CalendarDays },
-  { name: "Idea dump", icon: Lightbulb },
+  { name: "Timeline", icon: CalendarDays, path: "timeline"  },
+  { name: "Idea dump", icon: Lightbulb, path: "ideas" },
   { name: "Vision board", icon: Images },
   { name: "Whiteboard", icon: PencilRuler },
 ];
