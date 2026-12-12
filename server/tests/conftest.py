@@ -15,6 +15,12 @@ from app.main import app
 from app.core.config import settings
 from app.db.session import get_db
 
+from collections import OrderedDict
+from app.core import throttle
+
+@pytest.fixture(autouse=True)
+def isolate_rate_limit_windows(monkeypatch):
+    monkeypatch.setattr(throttle, "windows", OrderedDict())
 
 @pytest_asyncio.fixture
 async def api_db():
