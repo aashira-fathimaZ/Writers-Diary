@@ -14,6 +14,8 @@ from sqlalchemy import select
 
 from app.models import WorldEntry, WorldRelationship
 
+from app.models import IdeaNote, TimelineEvent
+
 @pytest_asyncio.fixture
 async def db():
     engine = create_async_engine(
@@ -358,6 +360,111 @@ async def test_invalid_world_relationship_rejected(db, case, constraint):
     with pytest.raises(IntegrityError) as caught:
         async with db.begin_nested():
             db.add(WorldRelationship(**data))
+            await db.flush()
+
+    assert constraint in str(caught.value.orig)
+
+async def make_planning_project(db, title):
+    writer = User(email=f"{uuid.uuid4()}@example.com")
+    db.add(writer)
+    await db.flush()
+
+    project = Project(owner_id=writer.id, title=title)
+    db.add(project)
+    await db.flush()
+    return project
+
+
+@pytest.mark.asyncio
+async def test_planning_timeline_order_and_project_scope(db):
+    project = await make_planning_project(db, "The Forgotten Crown")
+
+    # Same writer, separate story. Its events must stay out of this timeline.
+    other = Project(owner_id=project.owner_id, title="The Glass Sea")
+    db.add(other)
+    await db.flush()
+
+    delivery = TimelineEvent(
+        project_id=project.id,
+        title="Mira delivers the letter",
+        act_label="Act I",
+        time_label="Before dawn",
+        sort_order=20,
+    )
+    forgery = TimelineEvent(
+        project_id=project.id,
+        title="The seal is forged",
+        sort_order=10,
+    )
+    unrelated = TimelineEvent(
+        project_id=other.id,
+        title="The lighthouse goes dark",
+        sort_order=0,
+    )
+    db.add_all([delivery, forgery, unrelated])
+    await db.flush()
+
+    query = (
+        select(TimelineEvent)
+        .where(TimelineEvent.project_id == project.id)
+        .order_by(TimelineEvent.sort_order, TimelineEvent.id)
+    )
+
+    events = list(await db.scalars(query))
+    assert [event.id for event in events] == [forgery.id, delivery.id]
+    assert events[1].time_label == "Before dawn"
+
+    delivery.sort_order = 5
+    await db.flush()
+
+    reordered = list(await db.scalars(query))
+    assert [event.id for event in reordered] == [delivery.id, forgery.id]
+
+
+@pytest.mark.asyncio
+async def test_planning_idea_can_be_captured_without_a_title(db):
+    project = await make_planning_project(db, "The Forgotten Crown")
+
+    idea = IdeaNote(
+        project_id=project.id,
+        body="What if Mira forged the seal herself?",
+    )
+    db.add(idea)
+    await db.flush()
+    await db.refresh(idea)
+
+    assert idea.title is None
+    assert idea.body == "What if Mira forged the seal herself?"
+    assert idea.created_at is not None
+
+    idea.title = "Mira's secret"
+    idea.body = "She forged it to protect her brother."
+    await db.flush()
+    await db.refresh(idea)
+
+    assert idea.title == "Mira's secret"
+    assert idea.body == "She forged it to protect her brother."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("model", "fields", "constraint"),
+    [
+        (TimelineEvent, {"title": "   "}, "ck_timeline_events_title_nonblank"),
+        (
+            TimelineEvent,
+            {"title": "The letter arrives", "sort_order": -1},
+            "ck_timeline_events_sort_order",
+        ),
+        (IdeaNote, {"body": "   "}, "ck_idea_notes_body_nonblank"),
+    ],
+)
+async def test_planning_invalid_values_rejected(db, model, fields, constraint):
+    project = await make_planning_project(db, "Validation story")
+
+    with pytest.raises(IntegrityError) as caught:
+        async with db.begin_nested():
+            db.add(model(project_id=project.id, **fields))
             await db.flush()
 
     assert constraint in str(caught.value.orig)
