@@ -26,8 +26,8 @@ import { useAuth } from "../hooks/useAuth";
 
 const workspaceTools = [
   { name: "Manuscript", icon: BookOpen, path: "manuscript" },
-  { name: "World building", icon: Globe },
-  { name: "Connections", icon: Network },
+  { name: "World building", icon: Globe, path: "world-building" },
+  { name: "Connections", icon: Network, path: "connections" },
   { name: "Timeline", icon: CalendarDays },
   { name: "Idea dump", icon: Lightbulb },
   { name: "Vision board", icon: Images },

@@ -5,6 +5,8 @@ from app.models.manuscript import Manuscript
 from app.models.document import Document
 from app.models.revision import Revision
 from app.models.auth_session import AuthSession
+from app.models.world_entry import WorldEntry
+from app.models.world_relationship import WorldRelationship
 
 __all__ = [
     "Base",
@@ -14,4 +16,6 @@ __all__ = [
     "Document",
     "Revision",
     "AuthSession",
+    "WorldEntry",
+    "WorldRelationship",
 ]
