@@ -46,6 +46,7 @@ import type {
 
 import "../styles/editor.css";
 
+import DraftWordExportButton from "../components/editor/DraftWordExportButton";
 
 function ManuscriptPage() {
 
@@ -392,27 +393,33 @@ function ManuscriptPage() {
           </button>
 
           {manuscriptId && (
-            <div className="mt-2">
-              {dirty || busy ? (
-                <button
-                  type="button"
-                  className="sidebar-action"
-                  disabled
-                  title="Finish saving before exporting this draft."
-                >
-                  Download draft (.txt)
-                </button>
-              ) : (
-                <a
-                  className="sidebar-action"
-                  href={`/api/v1/manuscripts/${manuscriptId}/export/txt`}
-                  download
-                >
-                  Download draft (.txt)
-                </a>
-              )}
-            </div>
-          )}
+  <div className="mt-2">
+    {dirty || busy ? (
+      <button
+        type="button"
+        className="sidebar-action"
+        disabled
+        title="Finish saving before exporting this draft."
+      >
+        Download draft (.txt)
+      </button>
+    ) : (
+      <a
+        className="sidebar-action"
+        href={`/api/v1/manuscripts/${manuscriptId}/export/txt`}
+        download
+      >
+        Download draft (.txt)
+      </a>
+    )}
+
+    <DraftWordExportButton
+      key={manuscriptId}
+      manuscriptId={manuscriptId}
+      disabled={dirty || busy}
+    />
+  </div>
+)}
 
           <hr />
 

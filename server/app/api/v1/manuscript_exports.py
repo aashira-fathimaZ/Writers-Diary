@@ -7,8 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_current_user
 from app.db.session import get_db
 from app.models import User
-from app.services.manuscript_export_service import export_manuscript_text
-
+from app.services.manuscript_export_service import (
+    export_manuscript_text,
+    load_manuscript_export,
+)
 
 router = APIRouter(tags=["Manuscript exports"])
 
@@ -41,3 +43,27 @@ async def download_txt(
             "Cache-Control": "private, no-store",
         },
     )
+@router.get("/manuscripts/{manuscript_id}/export/content")
+async def get_export_content(
+    manuscript_id: UUID,
+    response: Response,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    title, documents = await load_manuscript_export(
+        db, manuscript_id, user.id
+    )
+
+    response.headers["Cache-Control"] = "private, no-store"
+
+    return {
+        "title": title,
+        "documents": [
+            {
+                "title": document.title,
+                "document_type": document.document_type,
+                "content": document.content,
+            }
+            for document in documents
+        ],
+    }

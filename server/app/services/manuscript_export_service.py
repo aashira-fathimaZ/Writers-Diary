@@ -43,13 +43,12 @@ def plain_text(node: dict) -> str:
     return separator.join(plain_text(child) for child in children)
 
 
-async def export_manuscript_text(
+async def load_manuscript_export(
     db: AsyncSession,
     manuscript_id: UUID,
     owner_id: UUID,
-) -> tuple[str, str]:
-    # One query reads the selected draft and its saved documents together.
-    # The outer join also allows a new, empty draft to be exported.
+) -> tuple[str, list[Document]]:
+    """Load one owner's saved draft in manuscript outline order."""
     statement = (
         select(Manuscript.title, Document)
         .select_from(Manuscript)
@@ -73,18 +72,33 @@ async def export_manuscript_text(
         if document is not None:
             children[document.parent_id].append(document)
 
-    sections = [title]
+    ordered_documents = []
     pending = list(reversed(children[None]))
 
     while pending:
         document = pending.pop()
+        ordered_documents.append(document)
+        pending.extend(reversed(children[document.id]))
+
+    return title, ordered_documents
+
+
+async def export_manuscript_text(
+    db: AsyncSession,
+    manuscript_id: UUID,
+    owner_id: UUID,
+) -> tuple[str, str]:
+    title, documents = await load_manuscript_export(
+        db, manuscript_id, owner_id
+    )
+    sections = [title]
+
+    for document in documents:
         sections.append(document.title)
 
         if document.document_type != "folder":
             text = plain_text(document.content).strip("\n")
             if text:
                 sections.append(text)
-
-        pending.extend(reversed(children[document.id]))
 
     return title, "\n\n".join(sections) + "\n"
