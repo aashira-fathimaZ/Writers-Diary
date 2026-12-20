@@ -418,6 +418,26 @@ function ManuscriptPage() {
       manuscriptId={manuscriptId}
       disabled={dirty || busy}
     />
+
+    {dirty || busy ? (
+      <button
+        type="button"
+        className="sidebar-action"
+        disabled
+        title="Finish saving before printing this draft."
+      >
+        Print / Save as PDF
+      </button>
+    ) : (
+      <a
+        className="sidebar-action"
+        href={`/api/v1/manuscripts/${manuscriptId}/export/print`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Print / Save as PDF
+      </a>
+    )}
   </div>
 )}
 

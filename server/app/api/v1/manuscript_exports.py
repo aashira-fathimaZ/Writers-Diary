@@ -12,6 +12,9 @@ from app.services.manuscript_export_service import (
     load_manuscript_export,
 )
 
+from fastapi.responses import HTMLResponse
+from app.services.manuscript_print import render_manuscript_print
+
 router = APIRouter(tags=["Manuscript exports"])
 
 
@@ -67,3 +70,25 @@ async def get_export_content(
             for document in documents
         ],
     }
+
+@router.get("/manuscripts/{manuscript_id}/export/print", response_class=HTMLResponse)
+async def print_manuscript(
+    manuscript_id: UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    title, documents = await load_manuscript_export(
+        db, manuscript_id, user.id
+    )
+
+    return HTMLResponse(
+        content=render_manuscript_print(title, documents),
+        headers={
+            "Cache-Control": "private, no-store",
+            "Referrer-Policy": "no-referrer",
+            "Content-Security-Policy": (
+                "default-src 'none'; style-src 'unsafe-inline'; "
+                "base-uri 'none'; frame-ancestors 'none'"
+            ),
+        },
+    )
