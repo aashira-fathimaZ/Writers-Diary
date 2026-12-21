@@ -46,6 +46,7 @@ import type {
 
 import "../styles/editor.css";
 
+import DraftWordExportButton from "../components/editor/DraftWordExportButton";
 
 function ManuscriptPage() {
 
@@ -390,6 +391,55 @@ function ManuscriptPage() {
             <Plus size={16} />
             New draft
           </button>
+
+          {manuscriptId && (
+  <div className="mt-2">
+    {dirty || busy ? (
+      <button
+        type="button"
+        className="sidebar-action"
+        disabled
+        title="Finish saving before exporting this draft."
+      >
+        Download draft (.txt)
+      </button>
+    ) : (
+      <a
+        className="sidebar-action"
+        href={`/api/v1/manuscripts/${manuscriptId}/export/txt`}
+        download
+      >
+        Download draft (.txt)
+      </a>
+    )}
+
+    <DraftWordExportButton
+      key={manuscriptId}
+      manuscriptId={manuscriptId}
+      disabled={dirty || busy}
+    />
+
+    {dirty || busy ? (
+      <button
+        type="button"
+        className="sidebar-action"
+        disabled
+        title="Finish saving before printing this draft."
+      >
+        Print / Save as PDF
+      </button>
+    ) : (
+      <a
+        className="sidebar-action"
+        href={`/api/v1/manuscripts/${manuscriptId}/export/print`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Print / Save as PDF
+      </a>
+    )}
+  </div>
+)}
 
           <hr />
 
